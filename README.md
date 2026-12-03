@@ -53,15 +53,26 @@ para siempre, y cada vez que se actualice el `index.html` la página se actualiz
 
 ## Cómo se entra al sistema
 
-La pantalla de ingreso simula el acceso con la cuenta institucional de Google. Elegís una
-persona —escribiendo su correo o desde la lista de cuentas de ejemplo— y después escribís la
-clave provisoria. Cada una entra con su rol real y ve solamente lo que le corresponde.
+La pantalla de ingreso simula el acceso con la cuenta institucional de Google: elegís una
+persona —escribiendo su correo o desde la lista de cuentas de ejemplo— y entrás con su rol,
+viendo solamente lo que le corresponde.
 
-> **Clave provisoria: `universidad2026`**
-> Es la misma para todos los roles y todas las cuentas. Es una puerta para que no entre
-> cualquiera a probar, **no una medida de seguridad**: está escrita en el código, así que
-> cualquiera que lea este repositorio la puede ver. En el sistema definitivo este paso lo hace
-> Google con la cuenta institucional y el sistema nunca ve la contraseña.
+> **Esta copia no pide clave, y es a propósito.**
+> El sistema en uso tiene una clave de acceso, la misma para todos los roles y todas las
+> cuentas, que define la administración desde el propio sistema. **No está escrita en ningún
+> archivo**: el sistema guarda sólo una huella (SHA-256), que no se puede volver atrás, así que
+> no la puede leer nadie, ni mirando el código.
+>
+> Esta copia, en cambio, está publicada para que se vea cómo funciona el circuito. Como el
+> archivo queda a la vista de cualquiera, una clave escrita en él no protegería nada: en vez de
+> simular una puerta, el ingreso dice en pantalla que es una demostración y te deja pasar.
+>
+> Conviene tener claro hasta dónde llega una clave en un prototipo así. El sistema corre entero
+> en el navegador, sin servidor, así que la clave evita que alguien que llegue a la dirección se
+> meta a tocar el circuito, pero no protege el archivo en sí: quien se lo descargue puede abrirlo
+> por su cuenta. Para que el acceso sea realmente cerrado hace falta un servidor que verifique la
+> identidad del otro lado, que es lo que en el sistema definitivo hace Google con la cuenta
+> institucional.
 
 Los roles son siete:
 
@@ -146,7 +157,8 @@ que no se suban por accidente.
   estadísticas para la referente de EFAs y la administración.
 - Una tarea automática revisa las planillas todos los días, actualiza el sistema y después
   publica acá la copia con las etiquetas de rol, así las dos cosas quedan siempre iguales.
-- Todos los roles y cuentas entran con una clave provisoria común.
+- El sistema en uso pide una clave de acceso que define la administración y que no queda
+  escrita en ningún archivo: se guarda sólo su huella.
 
 ---
 

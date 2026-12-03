@@ -7,6 +7,13 @@ de la universidad aparece por su rol y no por su nombre:
   - cada docente a cargo pasa a ser "Responsable NN" con contacto.NN@efa.interno
   - la referente de la facultad, el decanato y Secretaria Academica van por su cargo
   - el dominio unpilar.edu.ar desaparece de todas las direcciones de correo
+  - el ingreso queda marcado como copia de demostracion y no pide clave
+
+Lo ultimo es a proposito. El archivo publicado esta a la vista de cualquiera, asi
+que una clave escrita en el no protegeria nada: en vez de simular una puerta, la
+copia dice en pantalla que es una demostracion. La clave del sistema en uso la
+define la administracion desde el propio sistema y nunca queda escrita en ningun
+archivo: se guarda solo su huella.
 
 La numeracion se guarda en herramientas/numeracion.json, como huellas y no como
 nombres, asi que "Responsable 07" es siempre la misma persona entre una copia y
@@ -271,7 +278,16 @@ def main(ent, sal):
     for ll, forma in escudo.items():
         s = s.replace(ll, forma)
 
-    # ---- 10. la nota que explica la copia ----
+    # ---- 10. se marca como copia publica: el ingreso no pide clave ----
+    if 'window.EFA_COPIA_PUBLICA = true' not in s:
+        i = s.find('<script>')
+        if i < 0:
+            dudas.append('No encontre donde marcar la copia como publica: revisar a mano.')
+        else:
+            s = (s[:i] + '<script>/* Esta copia es publica: el ingreso no pide clave y lo dice '
+                 'en pantalla. */\nwindow.EFA_COPIA_PUBLICA = true;</script>\n' + s[i:])
+
+    # ---- 11. la nota que explica la copia ----
     nota = ('<!-- Copia publica. Los nombres y los correos del personal de la universidad\n'
             '     estan reemplazados por etiquetas de rol: cada docente a cargo figura como\n'
             '     "Responsable NN" con la direccion contacto.NN@efa.interno, y la referente,\n'
@@ -284,7 +300,7 @@ def main(ent, sal):
     if marca in s and 'Copia publica' not in s:
         s = s.replace(marca, marca + nota, 1)
 
-    # ---- 11. control final ----
+    # ---- 12. control final ----
     print('=== reemplazos ===')
     print('\n'.join(inf) if inf else '  (ninguno)')
     print('\n=== %d personas, %d correos personales ===' % (len(orden), len(personales)))

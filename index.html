@@ -525,6 +525,8 @@ table.seg tr.s-mia td:nth-child(4){font-weight:600}
 <div id="modal"></div>
 <div id="toast" class="toast" hidden></div>
 
+<script>/* Esta copia es publica: el ingreso no pide clave y lo dice en pantalla. */
+window.EFA_COPIA_PUBLICA = true;</script>
 <script>
 /* ---------- Catálogos fijos ---------- */
 const UNIVERSIDAD = 'Universidad Nacional de Pilar';
@@ -919,10 +921,25 @@ const faltanMatricular = e => e.requiereAulaVirtual && e.aulaVirtual==='lista' &
    Mientras sea un prototipo, todos los avisos van a una única casilla de pruebas
    que se configura en Administración. El asunto dice de quién es cada solicitud. */
 const CORREO_PRUEBAS = () => (DB.config && DB.config.correoPruebas) || 'contacto.12@efa.interno';
-/* Clave provisoria del prototipo: la misma para todos los roles y todas las cuentas.
-   Es una puerta para que no entre cualquiera a probar, no una medida de seguridad:
-   está escrita en el código, así que quien lea el archivo la ve. */
-const CLAVE_PROV = () => (DB.config && DB.config.clave) || 'universidad2026';
+/* ---------- Clave de acceso ----------
+   La clave NO está en este archivo y no se guarda en ninguna parte: se guarda su
+   huella, calculada con SHA-256, que no se puede volver atrás. Ni este código ni
+   nadie que lo lea pueden saber cuál es. La define la administración del sistema
+   la primera vez que entra, vale para todos los roles y todas las cuentas, y queda
+   guardada en el navegador donde se definió.
+   En la copia pública de GitHub el ingreso no pide clave: ahí el archivo está a la
+   vista de cualquiera, así que una clave escrita en él no protegería nada y lo
+   honesto es decirlo en pantalla en vez de simular una puerta. */
+const COPIA_PUBLICA = typeof EFA_COPIA_PUBLICA !== 'undefined' && !!EFA_COPIA_PUBLICA;
+const PUEDE_HUELLA = () => !!(window.crypto && crypto.subtle && crypto.subtle.digest);
+const CLAVE_PUESTA = () => !!(DB.config && DB.config.claveHash);
+const CLAVE_MIN = 8;
+async function huellaClave(txt){
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('efa|' + txt));
+  return Array.from(new Uint8Array(d)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function fallaClave(msg, campo){ UI.loginErr = msg; render();
+  const c = $(campo || 'login-clave'); if(c){ c.focus(); if(c.select) c.select(); } }
 /* ---------- Identificación única y ediciones ----------
    Cada EFA tiene un ticket propio que no cambia nunca: es su identificación.
    Cuando la misma EFA se vuelve a dictar, se numeran las ediciones. */
@@ -1520,18 +1537,39 @@ function renderLogin(){
       <p class="small muted" style="margin-top:6px">Experiencias Formativas Acreditables \u00b7 cada perfil ve solo la parte del circuito que le toca.</p></div>
     </div>`;
   if(paso==='google' && u){
-    return `<div class="login-wrap"><div class="login-card">${cabecera}
-      <div class="login-cuerpo">
-        <div class="cuenta-prev">
+    const errC = UI.loginErr ? `<p class="err">${esc(UI.loginErr)}</p>` : '';
+    const ficha = `<div class="cuenta-prev">
           <span class="avatar">${esc(inicial(u.nombre))}</span>
           <span><span class="n">${esc(u.nombre)}</span><br><span class="small muted mono">${esc(u.email)}</span></span>
-        </div>
-        <label class="field"><span>Clave provisoria</span>
-          <input type="password" id="login-clave" autocomplete="current-password" placeholder="La clave que reparti\u00f3 la administraci\u00f3n"></label>
-        ${UI.loginErr ? `<p class="err">${esc(UI.loginErr)}</p>` : ''}
-        <p class="note">Mientras el sistema est\u00e1 en prueba, todos los roles y todas las cuentas entran con la misma clave provisoria. En el sistema definitivo este paso lo hace Google con tu cuenta institucional y el sistema nunca ve tu contrase\u00f1a.</p>
+        </div>`;
+    const campo = (id, et, ph) => `<label class="field"><span>${et}</span>
+          <input type="password" id="${id}" autocomplete="${id==='login-clave'?'current-password':'new-password'}" placeholder="${esc(ph||'')}"></label>`;
+    let cuerpoClave, textoBoton = 'Entrar como ' + esc(u.nombre.split(/\s+/)[0]);
+    if(COPIA_PUBLICA){
+      cuerpoClave = `<div class="aviso cerrado"><b>Copia pública de demostración</b>
+        <span>Esta copia está publicada para mostrar cómo funciona el circuito, así que no pide clave: el archivo está a la vista de cualquiera y una clave escrita en él no protegería nada. El sistema en uso sí la pide.</span></div>`;
+    } else if(!PUEDE_HUELLA()){
+      cuerpoClave = `<div class="aviso alerta"><b>Este navegador no puede resguardar la clave</b>
+        <span>Para que la clave quede guardada sin poder leerse hace falta una función de cifrado que este navegador no ofrece. Suele pasar al abrir el archivo por una dirección que no es https. Mientras tanto el ingreso queda sin clave.</span></div>`;
+    } else if(!CLAVE_PUESTA()){
+      cuerpoClave = `<div class="aviso ok"><b>Definí la clave de acceso</b>
+        <span>El sistema todavía no tiene clave. La que escribas vale para todos los roles y todas las cuentas. No se guarda la clave: se guarda una huella, así que no la puede leer nadie, ni mirando el código.</span></div>
+        ${campo('login-clave','Clave nueva','Al menos ' + CLAVE_MIN + ' caracteres')}
+        ${campo('login-clave2','Repetila para confirmar')}
+        ${errC}
+        <p class="note">Queda guardada en este navegador: si entrás desde otra computadora la vas a tener que definir de nuevo. Después la podés cambiar desde Administración. Anotala en un lugar seguro: no hay forma de recuperarla.</p>`;
+      textoBoton = 'Definir la clave y entrar';
+    } else {
+      cuerpoClave = `${campo('login-clave','Clave de acceso')}
+        ${errC}
+        <p class="note">La misma clave para todos los roles y todas las cuentas; la define la administración del sistema. En el sistema definitivo este paso lo hace Google con tu cuenta institucional.</p>`;
+    }
+    return `<div class="login-wrap"><div class="login-card">${cabecera}
+      <div class="login-cuerpo">
+        ${ficha}
+        ${cuerpoClave}
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn pri" data-act="entrar" data-uid="${u.id}">Entrar como ${esc(u.nombre.split(/\s+/)[0])}</button>
+          <button class="btn pri" data-act="entrar" data-uid="${u.id}">${textoBoton}</button>
           <button class="btn" data-act="loginVolver">Usar otra cuenta</button>
         </div>
       </div>
@@ -1547,7 +1585,7 @@ function renderLogin(){
       <button class="btn-google" data-act="loginSeguir">
         <span class="g-mark" aria-hidden="true">G</span>Continuar con Google
       </button>
-      <p class="note">Eleg\u00ed tu cuenta y despu\u00e9s escrib\u00ed la clave provisoria del prototipo. En el sistema definitivo la contrase\u00f1a se escribe en la p\u00e1gina de Google y este sistema nunca la ve ni la guarda.</p>
+      <p class="note">${COPIA_PUBLICA ? 'Esta es la copia p\u00fablica de demostraci\u00f3n: eleg\u00ed cualquier cuenta y entr\u00e1s a ver c\u00f3mo funciona el circuito.' : CLAVE_PUESTA() ? 'Eleg\u00ed tu cuenta y despu\u00e9s escrib\u00ed la clave de acceso. En el sistema definitivo la contrase\u00f1a se escribe en la p\u00e1gina de Google y este sistema nunca la ve ni la guarda.' : 'El sistema todav\u00eda no tiene clave de acceso: eleg\u00ed tu cuenta y en el paso siguiente la defin\u00eds vos.'}</p>
       <details class="demo">
         <summary>Probar con una cuenta de ejemplo (${activos.length})</summary>
         <div class="login-list" style="margin-top:10px">
@@ -2995,8 +3033,45 @@ function renderAdmin(){
   const t = UI.admTab || 'usuarios';
   const sub = `<div class="roles" role="tablist" aria-label="Administración" style="align-self:flex-start">
     <button role="tab" aria-selected="${t==='usuarios'}" data-act="admTab" data-id="usuarios">Usuarios</button>
-    <button role="tab" aria-selected="${t==='roles'}" data-act="admTab" data-id="roles">Qué hace cada rol</button></div>`;
-  return sub + (t==='roles' ? renderRoles() : renderUsuarios());
+    <button role="tab" aria-selected="${t==='roles'}" data-act="admTab" data-id="roles">Qué hace cada rol</button>
+    <button role="tab" aria-selected="${t==='clave'}" data-act="admTab" data-id="clave">Clave de acceso</button></div>`;
+  return sub + (t==='roles' ? renderRoles() : t==='clave' ? renderClave() : renderUsuarios());
+}
+/* La clave de acceso: una sola para todos los roles y todas las cuentas.
+   El sistema guarda su huella, nunca la clave, as\u00ed que no se puede leer de ning\u00fan lado. */
+function renderClave(){
+  const puesta = CLAVE_PUESTA(), puede = PUEDE_HUELLA();
+  const campo = (id, et, ph) => `<label class="field" style="max-width:340px"><span>${et}</span>
+      <input type="password" id="${id}" autocomplete="new-password" placeholder="${esc(ph||'')}"></label>`;
+  if(COPIA_PUBLICA) return `<section class="panel detail">
+    <div><span class="eyebrow">Administraci\u00f3n</span><h2>Clave de acceso</h2></div>
+    <div class="aviso cerrado"><b>Esta es la copia p\u00fablica de demostraci\u00f3n</b>
+      <span>No tiene clave y no se le puede poner una: el archivo est\u00e1 a la vista de cualquiera, as\u00ed que una clave escrita en \u00e9l no proteger\u00eda nada. La clave se administra en el sistema en uso.</span></div>
+  </section>`;
+  return `<section class="panel detail">
+    <div><span class="eyebrow">Administraci\u00f3n</span><h2>Clave de acceso</h2>
+      <p class="small muted" style="max-width:72ch;margin-top:6px">Una sola clave para todos los roles y todas las cuentas. El sistema <b>no guarda la clave</b>: guarda una huella, que no se puede volver atr\u00e1s. No la puede leer nadie, ni mirando el c\u00f3digo del sistema.</p></div>
+    ${!puede ? `<div class="aviso alerta"><b>Este navegador no puede resguardar la clave</b>
+      <span>Hace falta una funci\u00f3n de cifrado que este navegador no ofrece, algo que suele pasar al abrir el archivo por una direcci\u00f3n que no es https. Mientras tanto el ingreso queda sin clave.</span></div>` : ''}
+    <div class="aviso ${puesta?'ok':'alerta'}">
+      <b>${puesta ? 'La clave est\u00e1 definida' : 'Todav\u00eda no hay clave'}</b>
+      <span>${puesta ? 'Para entrar hay que escribirla. Est\u00e1 guardada en este navegador: en otra computadora el sistema va a pedir que se defina de nuevo.'
+                     : 'Cualquiera que abra el sistema en este navegador puede definirla al entrar. Defin\u00ed una ahora para cerrar el acceso.'}</span></div>
+    ${puede ? `<div class="act">
+      <h3>${puesta ? 'Cambiar la clave' : 'Definir la clave'}</h3>
+      ${puesta ? campo('cl-act','Clave actual') : ''}
+      ${campo('cl-new', puesta?'Clave nueva':'Clave', 'Al menos ' + CLAVE_MIN + ' caracteres')}
+      ${campo('cl-rep','Repetila para confirmar')}
+      <div class="row">
+        <button class="btn pri" data-act="guardarClave">${puesta?'Cambiar la clave':'Definir la clave'}</button>
+        ${puesta ? `<button class="btn danger" data-act="quitarClave">Quitar la clave</button>` : ''}
+      </div>
+      <p class="note">M\u00ednimo ${CLAVE_MIN} caracteres. Para cambiarla o quitarla hay que escribir la actual. <b>Si la olvid\u00e1s no hay forma de recuperarla</b>, porque el sistema no la guarda: la \u00fanica salida es borrar los datos del sitio en el navegador, y eso borra tambi\u00e9n todo lo que hayas cargado. Anotala en un lugar seguro.</p>
+    </div>` : ''}
+    <div class="sec"><h3>Qu\u00e9 protege y qu\u00e9 no</h3>
+      <p class="small muted" style="max-width:72ch">La clave evita que alguien que llegue a la direcci\u00f3n del sistema entre a tocar el circuito. No protege el archivo en s\u00ed: el prototipo corre entero en el navegador, as\u00ed que quien se lo descargue puede abrirlo por su cuenta. Para que el acceso sea realmente cerrado hace falta un servidor que verifique la identidad del otro lado, que es lo que en el sistema definitivo hace Google con la cuenta institucional.</p>
+    </div>
+  </section>`;
 }
 function renderRoles(){
   const opciones = sel => ROLES.map(r=>`<option value="${r.id}" ${r.id===sel?'selected':''}>${esc(r.label)}</option>`).join('');
@@ -3145,13 +3220,21 @@ function guardarUsuario(id){
 function commit(msg){ save(); render(); if(msg) toast(msg); }
 function need(e, cond, msg){ if(!cond){ toast(msg); return false } return true }
 const ACTS = {
-  entrar: d => { const u=DB.usuarios.find(x=>x.id===+d.uid && x.activo); if(!u) return toast('Ese usuario ya no tiene acceso.');
-    /* la clave provisoria vale para todos los roles y todas las cuentas */
-    const clave = (($('login-clave')||{}).value||'').trim();
-    if(clave !== CLAVE_PROV()){
-      UI.loginErr = clave ? 'Esa clave no es la correcta. Pedila a la administraci\u00f3n del sistema.'
-                          : 'Escrib\u00ed la clave provisoria para entrar.';
-      render(); const c=$('login-clave'); if(c) c.focus(); return;
+  entrar: async d => { const u=DB.usuarios.find(x=>x.id===+d.uid && x.activo); if(!u) return toast('Ese usuario ya no tiene acceso.');
+    /* una sola clave para todos los roles y todas las cuentas; se compara por huella */
+    if(!COPIA_PUBLICA && PUEDE_HUELLA()){
+      const v1 = ($('login-clave')||{}).value||'';
+      if(!CLAVE_PUESTA()){
+        const v2 = ($('login-clave2')||{}).value||'';
+        if(v1.length < CLAVE_MIN) return fallaClave('La clave tiene que tener al menos '+CLAVE_MIN+' caracteres.');
+        if(v1 !== v2) return fallaClave('Las dos claves no coinciden. Escribilas de nuevo.', 'login-clave2');
+        DB.config = DB.config || {}; DB.config.claveHash = await huellaClave(v1); save();
+        toast('Clave definida. Quedó guardada en este navegador.');
+      } else {
+        if(!v1) return fallaClave('Escribí la clave de acceso para entrar.');
+        if(await huellaClave(v1) !== DB.config.claveHash)
+          return fallaClave('Esa clave no es la correcta. Pedila a la administración del sistema.');
+      }
     }
     UI.loginPaso='cuenta'; UI.loginUid=null; UI.loginErr='';
     UI.uid=u.id; UI.rol=u.rol; UI.who[u.rol]=u.who; UI.logged=true; UI.sel=null; UI.paso=null; UI.vista='bandeja'; saveUI(); render(); window.scrollTo(0,0); },
@@ -3239,7 +3322,27 @@ const ACTS = {
     log(e,`Matriculó ${f.length} estudiantes en el aula virtual`); commit(`${f.length} estudiantes matriculados`); },
   copiarDNI: d => { const t = faltanMatricular(byId(d.id)).join('\n');
     try{ navigator.clipboard.writeText(t).then(()=>toast('DNI copiados, uno por línea'), ()=>toast('No se pudo copiar desde este navegador')); }catch(err){ toast('No se pudo copiar desde este navegador'); } },
-  reset: () => { const us = DB.usuarios, pe = DB.permisos, ta = DB.tareas; DB = seed(); DB.usuarios = us; DB.permisos = pe; DB.tareas = ta; UI.sel=null; UI.paso=null; commit('Datos de ejemplo restablecidos (usuarios y roles se mantienen)'); },
+  reset: () => { const us = DB.usuarios, pe = DB.permisos, ta = DB.tareas, cl = DB.config && DB.config.claveHash;
+    DB = seed(); DB.usuarios = us; DB.permisos = pe; DB.tareas = ta;
+    /* la clave se conserva: si no, el botón de restablecer sería una puerta de atrás */
+    if(cl){ DB.config = DB.config || {}; DB.config.claveHash = cl; } UI.sel=null; UI.paso=null; commit('Datos de ejemplo restablecidos (usuarios y roles se mantienen)'); },
+  guardarClave: async () => {
+    if(!PUEDE_HUELLA()) return toast('Este navegador no puede resguardar la clave.');
+    const puesta = CLAVE_PUESTA();
+    const act = (($('cl-act')||{}).value)||'', nue = (($('cl-new')||{}).value)||'', rep = (($('cl-rep')||{}).value)||'';
+    if(puesta && await huellaClave(act) !== DB.config.claveHash){ const c=$('cl-act'); if(c){c.focus(); c.select();} return toast('La clave actual no es la correcta.'); }
+    if(nue.length < CLAVE_MIN) return toast('La clave nueva tiene que tener al menos '+CLAVE_MIN+' caracteres.');
+    if(nue !== rep){ const c=$('cl-rep'); if(c){c.focus(); c.select();} return toast('Las dos claves nuevas no coinciden.'); }
+    DB.config = DB.config || {}; DB.config.claveHash = await huellaClave(nue);
+    commit(puesta ? 'Clave cambiada' : 'Clave definida'); },
+  quitarClave: async () => {
+    /* para quitarla hay que escribir la actual: es mas seguro y evita un dialogo extra */
+    if(!CLAVE_PUESTA() || !PUEDE_HUELLA()) return;
+    const act = (($('cl-act')||{}).value)||'';
+    if(!act){ const c=$('cl-act'); if(c) c.focus(); return toast('Escrib\u00ed la clave actual para poder quitarla.'); }
+    if(await huellaClave(act) !== DB.config.claveHash){ const c=$('cl-act'); if(c){c.focus(); c.select();} return toast('La clave actual no es la correcta.'); }
+    delete DB.config.claveHash;
+    commit('Clave quitada: el ingreso qued\u00f3 abierto en este navegador'); },
   nuevoUsuario: () => abrirUsuario(null),
   editarUsuario: d => abrirUsuario(DB.usuarios.find(x=>x.id===+d.id)),
   guardarUsuario: d => guardarUsuario(d.id ? +d.id : null),
@@ -3414,7 +3517,8 @@ document.addEventListener('click', ev => {
 document.addEventListener('keydown', ev => { if(ev.key==='Escape' && $('modal').innerHTML) $('modal').innerHTML=''; });
 document.addEventListener('keydown', ev => {
   if(ev.key==='Enter' && ev.target.id==='login-mail'){ ev.preventDefault(); ACTS.loginSeguir(); }
-  if(ev.key==='Enter' && ev.target.id==='login-clave'){ ev.preventDefault(); ACTS.entrar({uid:String(UI.loginUid)}); }
+  if(ev.key==='Enter' && (ev.target.id==='login-clave' || ev.target.id==='login-clave2')){
+    ev.preventDefault(); ACTS.entrar({uid:String(UI.loginUid)}); }
 });
 document.addEventListener('input', ev => {
   if(ev.target.id==='busca'){ UI.busca = ev.target.value; render(); const b=$('busca'); if(b){ b.focus(); b.setSelectionRange(b.value.length,b.value.length); } }
