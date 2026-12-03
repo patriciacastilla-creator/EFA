@@ -46,15 +46,22 @@ para siempre, y cada vez que se actualice el `index.html` la página se actualiz
 | `docs/modelo-datos.md` | Qué datos guarda cada EFA, campo por campo. |
 | `docs/roles-y-circuito.md` | Los diez pasos del circuito y qué área hace cada cosa. |
 | `docs/como-actualizar.md` | Cómo entran los datos nuevos y cómo editarlos a mano. |
+| `herramientas/anonimizar.py` | El programa que reemplaza nombres y correos por etiquetas de rol para armar esta copia. |
 | `LICENSE` | Licencia MIT. |
 
 ---
 
 ## Cómo se entra al sistema
 
-La pantalla de ingreso simula el acceso con la cuenta institucional de Google. Mientras es un
-prototipo, alcanza con elegir una persona de la lista: cada una entra con su rol real y ve
-solamente lo que le corresponde.
+La pantalla de ingreso simula el acceso con la cuenta institucional de Google. Elegís una
+persona —escribiendo su correo o desde la lista de cuentas de ejemplo— y después escribís la
+clave provisoria. Cada una entra con su rol real y ve solamente lo que le corresponde.
+
+> **Clave provisoria: `universidad2026`**
+> Es la misma para todos los roles y todas las cuentas. Es una puerta para que no entre
+> cualquiera a probar, **no una medida de seguridad**: está escrita en el código, así que
+> cualquiera que lea este repositorio la puede ver. En el sistema definitivo este paso lo hace
+> Google con la cuenta institucional y el sistema nunca ve la contraseña.
 
 Los roles son siete:
 
@@ -102,15 +109,19 @@ por **etiquetas de rol**:
 
 | En el sistema en uso | En esta copia |
 |---|---|
-| El nombre y el correo de cada docente a cargo | `Responsable 01` … `Responsable 24`, con `contacto.01@efa.interno` … |
+| El nombre y el correo de cada docente a cargo | `Responsable 01` … `Responsable 22`, con `contacto.01@efa.interno` … |
 | La referente de EFAs de la facultad | `Referente de EFAs` |
-| El decanato | `Decanato de Producción y Tecnología` |
+| El decanato | `Decanato de la facultad` |
 | La referente de Secretaría Académica | `Secretaría Académica` |
 
 El dominio `efa.interno` no existe: ninguna dirección de este repositorio recibe correo. También
 se neutralizó la función que armaba el correo a partir del nombre, para que no reconstruya
-direcciones reales. Y en las notas de seguimiento, las menciones por nombre de pila ("lo sigue
-Emi") pasaron a decir el rol ("lo sigue una responsable").
+direcciones reales. Y en las notas de seguimiento, las menciones por nombre de pila o por apodo
+("lo sigue Emi") pasaron a decir el rol.
+
+Esta sustitución **la hace un programa**, `herramientas/anonimizar.py`, cada vez que se actualiza
+la copia. No es un trabajo manual del que alguien pueda olvidarse: si queda alguna dirección
+real, el programa no escribe el archivo.
 
 La numeración es **estable**: `Responsable 07` es siempre la misma persona en todas las EFAs
 donde aparece, así se puede seguir quién lleva qué sin saber de quién se trata.
@@ -131,7 +142,9 @@ que no se suban por accidente.
   repiten quedan numeradas por edición o por comisión.
 - El año está partido en dos cuatrimestres (antes y después de agosto), con una vista de
   estadísticas para la referente de EFAs y la administración.
-- Una tarea automática revisa las planillas todos los días y actualiza el sistema.
+- Una tarea automática revisa las planillas todos los días, actualiza el sistema y después
+  publica acá la copia con las etiquetas de rol, así las dos cosas quedan siempre iguales.
+- Todos los roles y cuentas entran con una clave provisoria común.
 
 ---
 
