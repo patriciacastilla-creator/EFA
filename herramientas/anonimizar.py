@@ -8,9 +8,11 @@ de la universidad aparece por su rol y no por su nombre:
   - la referente de la facultad, el decanato y Secretaria Academica van por su cargo
   - el dominio unpilar.edu.ar desaparece de todas las direcciones de correo
 
-La numeracion sigue el ORDEN DE APARICION en el archivo, asi que mientras las
-EFAs no se reordenen, "Responsable 07" es siempre la misma persona entre una
-version y la siguiente.
+La numeracion se guarda en herramientas/numeracion.json, como huellas y no como
+nombres, asi que "Responsable 07" es siempre la misma persona entre una copia y
+la siguiente aunque se agregue gente o cambien de lugar las EFAs. Ese archivo
+hay que versionarlo junto con la copia; si se pierde, la numeracion arranca de
+cero y las etiquetas dejan de coincidir con las versiones anteriores.
 
 Uso:
     python3 herramientas/anonimizar.py entrada.html salida.html
@@ -25,7 +27,7 @@ reemplaza. Lo que no es una persona (eventos, lugares, areas, materias) tiene
 que figurar en NO_PERSONAS; si el programa reemplaza algo que no era una
 persona, lo avisa y hay que agregarlo a esa lista.
 """
-import io, re, sys, unicodedata
+import hashlib, io, json, os, re, secrets, sys, unicodedata
 
 # Frases con mayusculas que NO son personas y quedan tal cual.
 NO_PERSONAS = [
@@ -93,6 +95,30 @@ def es_nombre(frag):
         if not re.fullmatch(r'[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+', p):
             return False
     return True
+
+NUM = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'numeracion.json')
+
+def huella(sal, nombre):
+    """Identifica a una persona sin guardar su nombre."""
+    return hashlib.sha256((sal + '|' + nombre).encode('utf-8')).hexdigest()[:16]
+
+def cargar_numeracion():
+    """El orden de los numeros, guardado como huellas y no como nombres.
+
+    Asi "Responsable 07" sigue siendo la misma persona entre una copia y la
+    siguiente, aunque se agregue gente o cambien de lugar las EFAs, y el archivo
+    que se publica no revela a nadie."""
+    try:
+        reg = json.load(io.open(NUM, encoding='utf-8'))
+        if isinstance(reg.get('sal'), str) and isinstance(reg.get('orden'), list):
+            return reg
+    except Exception:
+        pass
+    return {'sal': secrets.token_hex(16), 'orden': []}
+
+def guardar_numeracion(reg):
+    io.open(NUM, 'w', encoding='utf-8').write(
+        json.dumps(reg, indent=1, ensure_ascii=False) + '\n')
 
 def main(ent, sal):
     s = io.open(ent, encoding='utf-8').read()
@@ -176,15 +202,24 @@ def main(ent, sal):
         avisos.append('Nombre que solo aparece en una nota, lo reemplace igual: "%s" (%d vez/veces). '
                       'Si no es una persona, agregalo a NO_PERSONAS y volve a correr.' % (p, n))
 
-    # ---- 5. se numeran por orden de aparicion en el archivo ----
+    # ---- 5. se numeran, respetando la numeracion de las copias anteriores ----
     orden, vistos = [], set()
     for m in re.finditer(r'\x02(\d+)\x02', s):
         p = personas[int(m.group(1))]
         if p not in vistos:
             vistos.add(p); orden.append(p)
-    etiqueta = {p: 'Responsable %02d' % (i + 1) for i, p in enumerate(orden)}
-    for p in personas:
-        etiqueta.setdefault(p, 'Responsable %02d' % (len(etiqueta) + 1))
+    for p in personas:                       # alguno puede no haber quedado en el texto
+        if p not in vistos:
+            vistos.add(p); orden.append(p)
+    reg = cargar_numeracion()
+    etiqueta = {}
+    for p in orden:
+        h = huella(reg['sal'], p)
+        if h not in reg['orden']:
+            reg['orden'].append(h)
+            avisos.append('Persona nueva, le toco el numero %02d.' % len(reg['orden']))
+        etiqueta[p] = 'Responsable %02d' % (reg['orden'].index(h) + 1)
+    guardar_numeracion(reg)
     s = re.sub(r'\x02(\d+)\x02', lambda m: etiqueta[personas[int(m.group(1))]], s)
     for p in orden:
         inf.append('  %-36s -> %s' % (p, etiqueta[p]))
@@ -269,6 +304,7 @@ def main(ent, sal):
         return 1
     io.open(sal, 'w', encoding='utf-8').write(s)
     print('\nEscrito: %s' % sal)
+    print('Numeracion: %s' % NUM)
     return 2 if dudas else 0
 
 if __name__ == '__main__':

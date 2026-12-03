@@ -124,7 +124,9 @@ la copia. No es un trabajo manual del que alguien pueda olvidarse: si queda algu
 real, el programa no escribe el archivo.
 
 La numeración es **estable**: `Responsable 07` es siempre la misma persona en todas las EFAs
-donde aparece, así se puede seguir quién lleva qué sin saber de quién se trata.
+donde aparece y en todas las versiones de esta copia, así se puede seguir quién lleva qué sin
+saber de quién se trata. El orden se guarda en `herramientas/numeracion.json`, que no contiene
+nombres: solo huellas que permiten reconocer a la misma persona sin decir quién es.
 
 **El sistema en uso conserva los nombres y las direcciones reales**, porque los necesita para
 avisar a quién corresponde. Esta sustitución vale solamente para la copia publicada acá.
