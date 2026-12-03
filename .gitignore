@@ -1,0 +1,22 @@
+# Planillas descargadas: tienen datos personales de estudiantes
+planillas/
+*.xlsx
+*.xlsm
+*.csv
+*.tsv
+
+# Listados nominales: nunca al repositorio
+*alumno*
+*inscripto*
+*acreditado*
+*listado*
+*padron*
+
+# Archivos de trabajo
+__pycache__/
+node_modules/
+*.pyc
+*.bak
+*.tmp
+*.log
+.DS_Store
